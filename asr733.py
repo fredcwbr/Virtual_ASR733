@@ -11,7 +11,7 @@ from asr733_emu.gui import run_gui
 from asr733_emu.transport import TransportConfig
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Texas Instruments Silent 700 Model 733 ASR Terminal Emulator (Tkinter/Tcl GUI)"
     )
@@ -34,7 +34,14 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Initial tape format: 'cont' (continuous binary) or 'lf' (LF-delimited).",
     )
-    return p.parse_args()
+    p.add_argument(
+        "--nul-fill",
+        "--dx10-nul-fill",
+        dest="ignore_nul_fill",
+        action="store_true",
+        help="Ignore 0x00 NUL timing-fill bytes during RDC/ADC and LF-mode reception (TI DX10 DSR733 3-NUL pacing).",
+    )
+    return p.parse_args(argv)
 
 
 def main() -> None:
@@ -60,6 +67,7 @@ def main() -> None:
         cassette1_path=args.cassette1,
         cassette2_path=args.cassette2,
         initial_format=fmt,
+        ignore_nul_fill=args.ignore_nul_fill,
     )
 
 

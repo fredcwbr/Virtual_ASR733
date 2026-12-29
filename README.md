@@ -50,6 +50,9 @@ python3 asr733.py
 # Preload a file into Cassette 1 in LF-delimited mode and expose a Named PTY at /tmp/asr733
 python3 asr733.py --cassette1 ipsumlorem.txt --format lf --connect pty --path /tmp/asr733
 
+# Connect to TI DX10 DSR733 (ignores 3-NUL 30 cps timing-fill padding in RDC/LF mode)
+python3 asr733.py --cassette1 ipsumlorem.txt --format lf --nul-fill --connect pty --path /tmp/asr733
+
 # Connect to a real serial port in Continuous (Binary) mode
 python3 asr733.py --connect tty --path /dev/ttyUSB0 --baud 1200 --format cont
 

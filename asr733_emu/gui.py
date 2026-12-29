@@ -1512,9 +1512,12 @@ def run_gui(
     cassette1_path: Optional[str] = None,
     cassette2_path: Optional[str] = None,
     initial_format: Optional[TapeFormat] = None,
+    ignore_nul_fill: bool = False,
 ) -> None:
     root = tk.Tk()
     app = ASR733App(root)
+    if ignore_nul_fill:
+        app.engine.set_ignore_nul_fill(True)
     if initial_format is not None:
         app.engine.set_tape_format(initial_format)
     if cassette1_path:

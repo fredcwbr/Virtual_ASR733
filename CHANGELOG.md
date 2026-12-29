@@ -4,6 +4,14 @@ All notable changes to **Virtual ASR 733** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.1] - 2026-12-29
+
+### Added
+- **Optional NUL Timing-Fill Filter (`--nul-fill` / `--dx10-nul-fill`)**:
+  - Added `ASR733Engine.ignore_nul_fill` / `set_ignore_nul_fill()` (`asr733_emu/engine.py`), wired to `run_gui(..., ignore_nul_fill=...)` (`asr733_emu/gui.py`) and CLI flag `--nul-fill` / `--dx10-nul-fill` (`asr733.py`).
+  - When enabled in `LF` text mode, ignores `0x00` NUL timing-pad bytes inserted by 1200-baud TI DX10 `DSR733` (`ASRHAN`/`CASHAN`) between `DLE` (`0x10`) and its command byte (and after each character for 30 cps Silent 700 pacing), while preserving raw `0x00` bytes in `CONT` (binary) mode and leaving default behavior unchanged when the flag is omitted.
+  - Added unit tests in `tests/test_asr733.py` covering CLI argument parsing, 3-NUL-padded `DLE 6` / `DLE <` / `DC2` / `DC4` sequences, and `CONT` binary preservation.
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

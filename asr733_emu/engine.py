@@ -66,6 +66,7 @@ class ASR733Engine:
         # Remote Device Control (RDC / ADC) switches
         self.rdc_enabled: bool = True
         self.adc_enabled: bool = True
+        self.ignore_nul_fill: bool = False
         self._rdc_dle_pending: bool = False
         self._rdc_printer_suppressed: bool = False
         self._rdc_keyboard_suppressed: bool = False
@@ -232,6 +233,15 @@ class ASR733Engine:
     def set_baud_rate(self, baud: int) -> None:
         with self._lock:
             self.baud_rate = int(baud)
+        self._notify_state()
+
+    def set_ignore_nul_fill(self, enabled: bool) -> None:
+        """Enable/disable ignoring 0x00 NUL timing-fill bytes (e.g. TI DX10 DSR733 3-NUL pacing)."""
+        with self._lock:
+            self.ignore_nul_fill = bool(enabled)
+            self._log(
+                f"NUL timing-fill filter {'ENABLED (DX10/30cps pacing)' if self.ignore_nul_fill else 'DISABLED'}."
+            )
         self._notify_state()
 
     def set_tape_format(self, fmt: TapeFormat, reframe_loaded: bool = True) -> None:
@@ -884,11 +894,16 @@ class ASR733Engine:
         """Intercept RDC/ADC commands when enabled. Returns True if consumed."""
         if not self.rdc_enabled:
             return False
+        b7 = b & 0x7F
+        # Optional TI DX10 DSR733 / 30 cps timing-fill filter (--nul-fill / --dx10-nul-fill):
+        # ignore 0x00 NUL fill bytes in LF/text mode without canceling a pending DLE sequence.
+        if self.ignore_nul_fill and self.tape_format is not TapeFormat.CONT and b7 == 0x00:
+            return True
         # Per Appendix B-13.4.2 Note 1, binary CONT mode shouldn't decode ADC/RDC
         # unless the user explicitly leaves RDC active during non-binary control.
         if self._rdc_dle_pending:
             self._rdc_dle_pending = False
-            ch = chr(b & 0x7F)
+            ch = chr(b7)
             if ch == "1":
                 self.cassette_rewind(1)
             elif ch == "2":
@@ -917,26 +932,27 @@ class ASR733Engine:
                 self._log(f"RDC: Status replied 0x{status:02X}")
             return True
 
-        if b == DLE:
+        ctrl = b7 if self.ignore_nul_fill else b
+        if ctrl == DLE:
             self._rdc_dle_pending = True
             return True
 
         if not self.adc_enabled:
             return False
 
-        if b == DC1:
+        if ctrl == DC1:
             self._rdc_keyboard_suppressed = True
             self.playback_cont_start()
             return True
-        if b == DC3:
+        if ctrl == DC3:
             self._rdc_keyboard_suppressed = False
             self.playback_stop()
             return True
-        if b == DC2:
+        if ctrl == DC2:
             self._rdc_printer_suppressed = True
             self.record_set_on()
             return True
-        if b == DC4:
+        if ctrl == DC4:
             self._rdc_printer_suppressed = False
             self.record_off(flush=False)
             return True

@@ -262,6 +262,48 @@ class TestTransports(unittest.TestCase):
         self.assertEqual(payload, b"A\xffB")
         self.assertEqual(reply, b"\xff\xfb\x00")  # IAC WILL BINARY
 
+    def test_dx10_nul_fill_rdc_and_cli_flag(self) -> None:
+        import asr733 as cli
+
+        self.assertFalse(cli.parse_args([]).ignore_nul_fill)
+        self.assertTrue(cli.parse_args(["--nul-fill"]).ignore_nul_fill)
+        self.assertTrue(cli.parse_args(["--dx10-nul-fill"]).ignore_nul_fill)
+
+        eng = ASR733Engine()
+        printed = bytearray()
+        tx_replies = bytearray()
+        eng.on_print = lambda b: printed.extend(b)
+        eng.on_tx_activity = lambda b: tx_replies.extend(b)
+        eng.set_online_switch(True)
+        for d in ("keyboard", "printer", "playback", "record"):
+            eng.set_device_mode(d, DeviceMode.LINE)
+        eng.set_tape_format(TapeFormat.LF)
+        eng.set_ignore_nul_fill(True)
+
+        # Simulate TI DX10 DSR733 3-NUL-padded sequence:
+        # DLE 00 00 00 '6' -> DLE 00 00 00 '<' -> DC2 00 00 00 'H' 00 00 00 'I' 00 00 00 '\n' DC4
+        wire = (
+            b"\x10\x00\x00\x006"
+            b"\x10\x00\x00\x00<"
+            b"\x12\x00\x00\x00H\x00\x00\x00I\x00\x00\x00\n\x14"
+            b"O\x00\x00\x00K\x00\x00\x00"
+        )
+        eng.on_line_bytes_received(wire)
+
+        self.assertEqual(eng.playback_unit, 1)
+        self.assertEqual(eng.record_unit, 2)
+        self.assertEqual(bytes(tx_replies), bytes([0x71]))
+        self.assertEqual(eng.cassettes[2].cassette.to_bytes(), b"HI\n")
+        self.assertEqual(bytes(printed), b"OK")
+
+        # In CONT (binary) mode, 0x00 bytes must still pass through unstripped
+        eng.set_tape_format(TapeFormat.CONT)
+        eng.new_blank_cassette(2, "BIN")
+        eng.record_set_on()
+        eng.on_line_bytes_received(b"\x01\x00\x02")
+        eng.record_off(flush=True)
+        self.assertEqual(eng.cassettes[2].cassette.to_bytes(), b"\x01\x00\x02")
+
 
 if __name__ == "__main__":
     unittest.main()
